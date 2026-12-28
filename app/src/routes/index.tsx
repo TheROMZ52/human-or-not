@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -88,7 +89,7 @@ function Panel({
   title: string;
   icon: typeof Activity;
   detail?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section className="rounded-3xl border border-white/[0.08] bg-[#111a1b]/90 p-4 shadow-xl shadow-black/10 sm:p-5">
