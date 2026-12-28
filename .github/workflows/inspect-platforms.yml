@@ -1,0 +1,41 @@
+name: Inspect Grok workspace platforms
+on:
+  push:
+    paths:
+      - .github/workflows/inspect-platforms.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect source archive
+        run: |
+          python3 - <<'PY'
+          import zipfile, re
+          z = zipfile.ZipFile("grok-workspace.zip")
+          names = z.namelist()
+          print("ARCHIVE_ENTRIES", len(names))
+          print("\n=== PLATFORM FILES ===")
+          patterns = (r'(^|/)(android|windows|win32|win64|ios|macos|linux)(/|$)', r'\\.(apk|aab|exe|msi|msix|appx|sln|vcxproj|csproj|xcodeproj|xcworkspace)$', r'(manifest\.json|AndroidManifest\.xml|build\.gradle|settings\.gradle|Cargo\.toml|tauri\.conf\.json|electron-builder|wix)')
+          for n in names:
+              if any(re.search(p, n, re.I) for p in patterns):
+                  print(n)
+          print("\n=== SOURCE COUNTS ===")
+          exts = {}
+          for n in names:
+              if not n.endswith("/"):
+                  ext = n.rsplit(".",1)[-1].lower() if "." in n.rsplit("/",1)[-1] else "[no extension]"
+                  exts[ext] = exts.get(ext,0)+1
+          for ext,count in sorted(exts.items(), key=lambda x:(-x[1],x[0]))[:35]:
+              print(ext, count)
+          print("\n=== KEY MANIFESTS ===")
+          for n in names:
+              base=n.rsplit("/",1)[-1].lower()
+              if base in {"package.json","pubspec.yaml","cargo.toml","tauri.conf.json","build.gradle","build.gradle.kts","settings.gradle","settings.gradle.kts","readme.md","pyproject.toml","requirements.txt"}:
+                  data=z.read(n)
+                  print("\n---",n,"---")
+                  print(data[:12000].decode("utf-8","replace"))
+          PY
