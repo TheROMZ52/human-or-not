@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - codex/vercel-deploy-setup
     paths:
       - .github/workflows/vercel-audit-temp.yml
   workflow_dispatch:
@@ -36,6 +37,11 @@ jobs:
           find "$APP_DIR" -maxdepth 3 -type f \( -name 'vite.config.*' -o -name 'nitro.config.*' -o -name 'app.config.*' -o -name 'tsconfig.json' -o -name 'vercel.json' -o -name 'drizzle.config.*' -o -name '.env.example' \) -print
           for f in "$APP_DIR"/vite.config.* "$APP_DIR"/nitro.config.* "$APP_DIR"/app.config.* "$APP_DIR"/tsconfig.json "$APP_DIR"/vercel.json "$APP_DIR"/drizzle.config.* "$APP_DIR"/.env.example; do
             if [ -f "$f" ]; then echo "--- $f"; sed -n '1,260p' "$f"; fi
+          done
+          echo "=== COMPLETE GAME ENGINE ==="
+          for f in "$APP_DIR"/src/game/types.ts "$APP_DIR"/src/game/sim.ts "$APP_DIR"/src/game/people.ts; do
+            echo "--- SOURCE $f ---"
+            cat "$f"
           done
           echo "=== server / routes / libs / scripts inventory ==="
           find "$APP_DIR/server" "$APP_DIR/src/routes" "$APP_DIR/src/lib" "$APP_DIR/scripts" -type f 2>/dev/null | sort | head -n 350
