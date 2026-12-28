@@ -29,9 +29,9 @@ jobs:
       - name: Install dependencies including development tools
         working-directory: app
         run: npm install --no-audit --no-fund
-      - name: TypeScript validation
-        working-directory: app
-        run: npm run typecheck
       - name: Production build
         working-directory: app
         run: npm run build
+      - name: TypeScript validation
+        working-directory: app
+        run: npm run typecheck
