@@ -11,31 +11,40 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect source archive
+      - name: Inspect source archive and Android package
         run: |
           python3 - <<'PY'
-          import zipfile, re
+          import zipfile, tarfile, io, re
           z = zipfile.ZipFile("grok-workspace.zip")
           names = z.namelist()
           print("ARCHIVE_ENTRIES", len(names))
-          print("\n=== PLATFORM FILES ===")
-          patterns = (r'(^|/)(android|windows|win32|win64|ios|macos|linux)(/|$)', r'\\.(apk|aab|exe|msi|msix|appx|sln|vcxproj|csproj|xcodeproj|xcworkspace)$', r'(manifest\.json|AndroidManifest\.xml|build\.gradle|settings\.gradle|Cargo\.toml|tauri\.conf\.json|electron-builder|wix)')
+          print("\n=== PROJECT TREE ===")
           for n in names:
-              if any(re.search(p, n, re.I) for p in patterns):
-                  print(n)
-          print("\n=== SOURCE COUNTS ===")
-          exts = {}
+              print(n)
+          print("\n=== NESTED ANDROID ARCHIVE ===")
+          candidates = [n for n in names if n.lower().endswith((".tar.gz", ".tgz"))]
+          for candidate in candidates:
+              print("ARCHIVE", candidate)
+              raw = z.read(candidate)
+              try:
+                  t = tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz")
+                  members = t.getmembers()
+                  for m in members:
+                      print(m.name)
+                  print("\n=== ANDROID ARCHIVE KEY FILES ===")
+                  for m in members:
+                      base=m.name.rsplit("/",1)[-1].lower()
+                      if base in {"readme.md","androidmanifest.xml","build.gradle","build.gradle.kts","settings.gradle","settings.gradle.kts","gradle.properties","package.json","pubspec.yaml"}:
+                          f=t.extractfile(m)
+                          if f:
+                              print("\n---",m.name,"---")
+                              print(f.read(15000).decode("utf-8","replace"))
+              except Exception as e:
+                  print("NESTED_ARCHIVE_ERROR",repr(e))
+          print("\n=== ROOT SOURCE / CONFIG FILES ===")
           for n in names:
-              if not n.endswith("/"):
-                  ext = n.rsplit(".",1)[-1].lower() if "." in n.rsplit("/",1)[-1] else "[no extension]"
-                  exts[ext] = exts.get(ext,0)+1
-          for ext,count in sorted(exts.items(), key=lambda x:(-x[1],x[0]))[:35]:
-              print(ext, count)
-          print("\n=== KEY MANIFESTS ===")
-          for n in names:
-              base=n.rsplit("/",1)[-1].lower()
-              if base in {"package.json","pubspec.yaml","cargo.toml","tauri.conf.json","build.gradle","build.gradle.kts","settings.gradle","settings.gradle.kts","readme.md","pyproject.toml","requirements.txt"}:
-                  data=z.read(n)
-                  print("\n---",n,"---")
-                  print(data[:12000].decode("utf-8","replace"))
+              if n.count("/") <= 2 and not n.endswith("/"):
+                  if n.lower().endswith((".md",".json",".ts",".tsx",".mjs",".mts",".html",".css",".sql",".py")):
+                      print("\n---",n,"---")
+                      print(z.read(n)[:10000].decode("utf-8","replace"))
           PY
