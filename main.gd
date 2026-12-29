@@ -27,8 +27,11 @@ var move_id := -1
 var move_from := Vector2.ZERO
 var look_id := -1
 # وضعیت بازی (فقط میزبان تغییرش می‌دهد)
-var S := {"day":1,"left":2,"heat":80,"power":100,"thermo":6,"breath":5,"fakes":0,"open":false,"guest":false,"over":false,"code":0}
+var S := {"day":1,"left":2,"heat":80,"power":100,"gens":2,"test":"","val":0.0,"n":0,"fakes":0,"open":false,"guest":false,"over":false,"code":0}
 var fake := false
+var gauge: Control
+var seen := 0
+var wave := 0
 
 func _ready() -> void:
 	world = preload("res://world.gd").new()
@@ -107,7 +110,7 @@ func build_ui() -> void:
 	ui.add_child(menu)
 	place(menu, Control.PRESET_CENTER, Rect2(-240,-300,480,600))
 	menu.add_theme_constant_override("separation", 14)
-	label("کولاک", 72, menu)
+	label("Human or Not?", 64, menu)
 	label("دکه‌ی گردنه. بیرون یخ می‌زند. هر که در می‌زند آدم نیست.", 22, menu)
 	button("ساخت اتاق (میزبان)", host, menu)
 	found = button("در حال جست‌وجوی اتاق…", func(): if found.has_meta("ip"): join(found.get_meta("ip")), menu)
@@ -129,6 +132,9 @@ func build_ui() -> void:
 	place(sub, Control.PRESET_BOTTOM_WIDE, Rect2(330,-150,-660,130))
 	prompt = button("", interact, hud)
 	place(prompt, Control.PRESET_BOTTOM_RIGHT, Rect2(-310,-240,280,80))
+	gauge = preload("res://gauge.gd").new()
+	hud.add_child(gauge)
+	place(gauge, Control.PRESET_CENTER_LEFT, Rect2(30,-180,260,330))
 	panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", style(Color(0.05,0.06,0.09,0.94)))
 	hud.add_child(panel)
@@ -136,8 +142,8 @@ func build_ui() -> void:
 	var v := VBoxContainer.new()
 	panel.add_child(v)
 	label("پشت در کسی ایستاده…", 28, v)
-	button("دماسنج", func(): act("thermo"), v)
-	button("بخار نفس", func(): act("breath"), v)
+	button("دماسنج (برق ۸)", func(): act("thermo"), v)
+	button("شیشه‌ی سرد (برق ۵)", func(): act("breath"), v)
 	button("بیا تو", func(): act("admit"); close_panel(), v)
 	button("برو!", func(): act("reject"); close_panel(), v)
 	button("بستن", close_panel, v)
@@ -164,7 +170,7 @@ func host() -> void:
 	start()
 	var ips := Array(IP.get_local_addresses()).filter(func(a): return a.begins_with("192.168.") or a.begins_with("10.") or a.begins_with("172."))
 	say("اتاق ساخته شد. IP: " + " | ".join(ips))
-	new_guest()
+	schedule(25.0)
 
 func join(ip: String) -> void:
 	if not ip.is_valid_ip_address():
@@ -206,13 +212,20 @@ func request(a: String) -> void:
 			S.open = not S.open
 			msg = "کرکره بالا رفت." if S.open else "کرکره پایین آمد."
 		"thermo","breath":
-			if not (S.guest and S.open) or S[a] <= 0:
-				msg = "الان نمی‌شود."
+			var cost := 8 if a == "thermo" else 5
+			if not (S.guest and S.open) or S.power < cost:
+				msg = "برق کافی نیست." if S.power < cost else "الان نمی‌شود."
 			else:
-				S[a] -= 1
+				S.power -= cost
 				var odd := fake and randf() < 0.8
-				if a == "thermo": msg = "دمای بدن: %.1f درجه" % (randf_range(29,33) if odd else randf_range(35.6,37.2))
-				else: msg = "روی شیشه بخاری نمی‌نشیند…" if odd else "نفسش شیشه را بخار کرد."
+				S.test = a
+				S.n += 1
+				if a == "thermo":
+					S.val = randf_range(30.5,34.5) if odd else randf_range(34.2,37.2)
+					msg = "دماسنج را روی پیشانی‌اش گرفتی…"
+				else:
+					S.val = randf_range(0.0,0.3) if odd else randf_range(0.45,1.0)
+					msg = "شیشه را جلوی دهانش گرفتی…"
 		"admit","reject":
 			if S.guest and S.open:
 				S.guest = false
@@ -226,14 +239,17 @@ func request(a: String) -> void:
 					S.over = true
 					msg = "دو همزاد داخل دکه بودند… کسی صبح را ندید."
 				elif S.left > 0:
-					get_tree().create_timer(12).timeout.connect(new_guest)
+					schedule(randf_range(30,55))
 				else: msg += " امروز کسی نمانده؛ بخوابید."
 		"stove":
 			S.heat = min(100, S.heat+25)
 			msg = "آتش جان گرفت."
 		"gen":
-			S.power = 100
-			msg = "ژنراتور دوباره غرید."
+			if S.gens <= 0: msg = "گازوئیلِ امروز تمام شده."
+			else:
+				S.gens -= 1
+				S.power = min(100, S.power+30)
+				msg = "ژنراتور دوباره غرید."
 		"radio":
 			msg = "…خِش‌خِش… «همزادها سردند. به نفسشان نگاه کنید.»"
 		"bed":
@@ -250,9 +266,21 @@ func request(a: String) -> void:
 					S.over = true
 					msg = "دکه در سرما و تاریکی یخ زد."
 				else:
-					msg = "صبح روز %d." % S.day
-					get_tree().create_timer(6).timeout.connect(new_guest)
+					S.gens = 2
+					msg = "صبح روز %d. بخاری رو به خاموشی است. بیرون فقط صدای باد می‌آید." % S.day
+					schedule(randf_range(45,80))
 	sync.rpc(S, msg)
+
+func schedule(delay: float) -> void:
+	wave += 1
+	var id := wave
+	var signs := ["نور چراغی از دور، پشت برف، سوسو می‌زند…", "صدای قدم روی برف… نزدیک می‌شود."]
+	await get_tree().create_timer(delay-12).timeout
+	for t in signs:
+		if id != wave or S.over: return
+		sync.rpc(S, t)
+		await get_tree().create_timer(6).timeout
+	if id == wave: new_guest()
 
 func new_guest() -> void:
 	if S.over or S.guest or S.left <= 0: return
@@ -267,6 +295,10 @@ func sync(state: Dictionary, msg: String) -> void:
 	if S.open and S.guest and msg.begins_with("کرکره"):
 		msg = NAMES[S.code] + ": «تو رو خدا باز کنین، یخ زدم!»"
 	if not (S.guest and S.open) and panel.visible: close_panel()
+	if S.n != seen:
+		seen = S.n
+		gauge.show_test(S.test, S.val)
+	if not S.guest: gauge.visible = false
 	say(msg)
 	refresh()
 
@@ -274,7 +306,7 @@ func say(t: String) -> void:
 	sub.text = t
 
 func refresh() -> void:
-	stats.text = "روز %d از ۷    |    گرما %d    |    برق %d    |    دماسنج %d    |    تست نفس %d" % [S.day, max(S.heat,0), max(S.power,0), S.thermo, S.breath]
+	stats.text = "روز %d از ۷    |    گرما %d    |    برق %d    |    گازوئیل %d" % [S.day, max(S.heat,0), max(S.power,0), S.gens]
 	world.guest.visible = S.guest
 	create_tween().tween_property(world.shutter, "position:y", 3.9 if S.open else 1.3, 0.7)
 	for l in world.lamps:

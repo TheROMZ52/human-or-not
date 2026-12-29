@@ -86,7 +86,7 @@ func _ready() -> void:
 		box(Vector3(0,-1.1+i*0.32,0.07), Vector3(2.4,0.04,0.03), Color("2d3238"), false, shutter)
 	for x in [-1.3, 1.3]:
 		box(Vector3(x,1.35,-4.8), Vector3(0.18,2.7,0.15), Color("c9a227"), false)
-	text("دکه‌ی گردنه", Vector3(0,3.1,-4.8), 90)
+	text("چای‌خانه و سوپریِ گردنه", Vector3(0,3.1,-4.8), 72)
 	# پیشخوان، رادیو، فانوس
 	box(Vector3(-4,0.55,0), Vector3(1,1.1,3.6), wood)
 	box(Vector3(-4,1.13,0), Vector3(1.2,0.07,3.8), Color("8a6a48"), false)
@@ -113,7 +113,7 @@ func _ready() -> void:
 	box(Vector3(-6.7,0.3,2.8), Vector3(1.6,0.6,2.4), wood)
 	box(Vector3(-6.7,0.66,2.6), Vector3(1.5,0.14,1.9), Color("35586e"), false)
 	box(Vector3(-6.7,0.72,3.75), Vector3(1.1,0.18,0.4), Color("ddd6c8"), false)
-	box(Vector3(2,0.45,-1), Vector3(1.4,0.9,0.9), wood)
+	shop()
 	text("قانون دکه:\nاول امتحان، بعد در", Vector3(-7.83,2.1,-1), 56, Color.WHITE, PI/2)
 	for x in [-4.0, 3.0]:
 		box(Vector3(x,3.35,0), Vector3(0.5,0.12,0.5), Color("ffe3b0"), false, self, 2.0)
@@ -142,6 +142,36 @@ func _ready() -> void:
 	snow.initial_velocity_min = 2
 	snow.initial_velocity_max = 5
 	add_child(snow)
+
+func shop() -> void:
+	var wood := Color("6b4a2f")
+	for x in 16: # کف شطرنجی
+		for z in 10:
+			if (x+z)%2 == 0: box(Vector3(x-7.5,0.005,z-4.5), Vector3(1,0.01,1), Color("52443a"), false)
+	var goods := [Color("c8382e"),Color("e0a526"),Color("2f7d4f"),Color("2e66a8"),Color("d9d2c0")]
+	for x in [-4.5,-1.5,1.5,4.5]: # جنس روی قفسه‌ها
+		for y in [0.5,1.2,1.9]:
+			for i in 6:
+				if randi()%4 > 0: box(Vector3(x-0.9+i*0.36,y+0.19,4.4), Vector3(0.24,0.2+randf()*0.14,0.2), goods[randi()%5], false)
+	for t in [Vector3(2.8,0,-2.6), Vector3(5.4,0,-1.2)]: # میز و صندلی
+		box(t+Vector3(0,0.75,0), Vector3(1,0.06,1), Color("9c3b30"))
+		box(t+Vector3(0,0.37,0), Vector3(0.1,0.74,0.1), Color("333333"), false)
+		box(t+Vector3(0.15,0.83,0.1), Vector3(0.08,0.1,0.08), Color("cfe8ef"), false)
+		for dx in [-0.75,0.75]:
+			box(t+Vector3(dx,0.45,0), Vector3(0.42,0.06,0.42), wood)
+			box(t+Vector3(dx*1.25,0.75,0), Vector3(0.06,0.55,0.42), wood, false)
+	box(Vector3(7.5,1.1,2), Vector3(0.6,2.2,2), Color("b9c4cc")) # یخچال نوشابه
+	box(Vector3(7.18,1.15,2), Vector3(0.02,1.8,1.7), Color("1c3a4a"), false, self, 0.6)
+	for y in [0.55,1.05,1.55]:
+		for i in 7: box(Vector3(7.14,y,1.35+i*0.22), Vector3(0.05,0.3,0.09), goods[i%4], false, self, 0.3)
+	box(Vector3(-4,1.45,0.35), Vector3(0.36,0.55,0.36), Color("c9a227"), false) # سماور
+	box(Vector3(-4,1.82,0.35), Vector3(0.18,0.16,0.18), Color("eae4d6"), false)
+	box(Vector3(-4,1.28,-1.4), Vector3(0.4,0.22,0.45), Color("3a3f46"), false) # دخل
+	for x in [-4.6,4.6]: # پنجره‌های یخ‌زده
+		box(Vector3(x,1.8,-4.83), Vector3(2.6,1.3,0.03), Color("2c4468"), false, self, 0.5)
+		for dx in [-1.3,0.0,1.3]: box(Vector3(x+dx,1.8,-4.8), Vector3(0.08,1.34,0.05), wood, false)
+		box(Vector3(x,1.13,-4.77), Vector3(2.7,0.1,0.14), Color("e8eef5"), false)
+	text("چای        ۱۰\nنیمرو     ۴۰\nآش داغ   ۵۰", Vector3(-7.83,2.1,-3.2), 48, Color("f3e9c6"), PI/2)
 
 func figure(root: Node3D, coat: Color) -> void:
 	box(Vector3(0,0.4,0), Vector3(0.45,0.8,0.3), Color("23262d"), false, root)
