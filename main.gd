@@ -35,6 +35,8 @@ var wave := 0
 var sfx: Node
 var was_open := false
 var walked := 0.0
+var trauma := 0.0
+var shake_on := true
 
 func _ready() -> void:
 	world = preload("res://world.gd").new()
@@ -124,6 +126,8 @@ func build_ui() -> void:
 	ip_edit.custom_minimum_size.y = 56
 	menu.add_child(ip_edit)
 	button("ورود با IP", func(): join(ip_edit.text.strip_edges()), menu)
+	var sh := button("لرزش و سوسو: روشن", func(): shake_on = not shake_on, menu)
+	sh.pressed.connect(func(): sh.text = "لرزش و سوسو: " + ("روشن" if shake_on else "خاموش"))
 	hud = Control.new()
 	ui.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -211,6 +215,13 @@ func act(a: String) -> void:
 @rpc("any_peer","call_local","reliable")
 func request(a: String) -> void:
 	if not multiplayer.is_server() or S.over: return
+	var id := multiplayer.get_remote_sender_id()
+	var at: Vector3 = player.position
+	if id > 1:
+		if not avatars.has(id): return
+		at = avatars[id].position
+	var spot: String = a if world.SPOTS.has(a) else "door"
+	if Vector2(at.x-world.SPOTS[spot].x, at.z-world.SPOTS[spot].z).length() > 3.0: return
 	var msg := ""
 	match a:
 		"door":
@@ -304,7 +315,9 @@ func sync(state: Dictionary, msg: String) -> void:
 		seen = S.n
 		gauge.show_test(S.test, S.val)
 	if not S.guest: gauge.visible = false
-	if msg.begins_with("تق"): sfx.play("knock", 4)
+	if msg.begins_with("تق"):
+		sfx.play("knock", 4)
+		scare()
 	elif msg.begins_with("صدای قدم"): sfx.play("steps")
 	if S.open != was_open:
 		was_open = S.open
@@ -314,6 +327,22 @@ func sync(state: Dictionary, msg: String) -> void:
 
 func say(t: String) -> void:
 	sub.text = t
+
+func scare() -> void:
+	trauma = 1.0
+	if not shake_on: return
+	for l in world.lamps:
+		var full: float = 1.3*clampf(S.power/100.0, 0.15, 1.0)
+		var t := create_tween()
+		for i in 4:
+			t.tween_property(l, "light_energy", full*0.15, 0.05)
+			t.tween_property(l, "light_energy", full, 0.08)
+
+func _process(d: float) -> void:
+	trauma = maxf(0.0, trauma-d*1.2)
+	var k := trauma*trauma*0.05 if shake_on else 0.0
+	cam.h_offset = randf_range(-k,k)
+	cam.v_offset = randf_range(-k,k)
 
 func refresh() -> void:
 	stats.text = "روز %d از ۷    |    گرما %d    |    برق %d    |    گازوئیل %d" % [S.day, max(S.heat,0), max(S.power,0), S.gens]
