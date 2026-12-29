@@ -32,6 +32,9 @@ var fake := false
 var gauge: Control
 var seen := 0
 var wave := 0
+var sfx: Node
+var was_open := false
+var walked := 0.0
 
 func _ready() -> void:
 	world = preload("res://world.gd").new()
@@ -50,6 +53,8 @@ func _ready() -> void:
 	player.add_child(cam)
 	add_child(player)
 	player.position = Vector3(0,0,1.5)
+	sfx = preload("res://sfx.gd").new()
+	add_child(sfx)
 	build_ui()
 	udp.bind(BEACON)
 	multiplayer.peer_disconnected.connect(func(id):
@@ -299,6 +304,11 @@ func sync(state: Dictionary, msg: String) -> void:
 		seen = S.n
 		gauge.show_test(S.test, S.val)
 	if not S.guest: gauge.visible = false
+	if msg.begins_with("تق"): sfx.play("knock", 4)
+	elif msg.begins_with("صدای قدم"): sfx.play("steps")
+	if S.open != was_open:
+		was_open = S.open
+		sfx.play("shutter", -4)
 	say(msg)
 	refresh()
 
@@ -364,6 +374,10 @@ func _physics_process(d: float) -> void:
 	player.velocity = dir*3.5
 	player.move_and_slide()
 	player.position.y = 0
+	walked += player.velocity.length()*d
+	if walked > 1.5:
+		walked = 0
+		sfx.play("step", -6)
 	near = ""
 	for n in world.SPOTS:
 		var to: Vector3 = world.SPOTS[n] - cam.global_position

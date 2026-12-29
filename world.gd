@@ -5,11 +5,27 @@ var shutter: Node3D
 var guest: Node3D
 var lamps: Array = []
 var fire: OmniLight3D
+var grain: NoiseTexture2D
 
 func mat(c: Color, glow := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
-	m.roughness = 0.9
+	m.roughness = 0.85
+	if grain == null:
+		grain = NoiseTexture2D.new()
+		grain.seamless = true
+		var nz := FastNoiseLite.new()
+		nz.frequency = 0.03
+		nz.fractal_octaves = 5
+		grain.noise = nz
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(0.8,0.8,0.8))
+		ramp.set_color(1, Color(1.08,1.08,1.08))
+		grain.color_ramp = ramp
+	if glow == 0:
+		m.albedo_texture = grain
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3(0.6,0.6,0.6)
 	if glow > 0:
 		m.emission_enabled = true
 		m.emission = c
@@ -65,6 +81,11 @@ func _ready() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color("24344f")
 	env.fog_density = 0.025
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.15
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.1
 	we.environment = env
 	add_child(we)
 	var wood := Color("5b4330")
@@ -117,12 +138,23 @@ func _ready() -> void:
 	text("قانون دکه:\nاول امتحان، بعد در", Vector3(-7.83,2.1,-1), 56, Color.WHITE, PI/2)
 	for x in [-4.0, 3.0]:
 		box(Vector3(x,3.35,0), Vector3(0.5,0.12,0.5), Color("ffe3b0"), false, self, 2.0)
-		lamps.append(light(Vector3(x,3.0,0), Color("ffdcaa"), 1.3, 9))
+		var lamp := light(Vector3(x,2.9,0), Color("ffd29a"), 1.3, 9)
+		lamp.shadow_enabled = true
+		lamps.append(lamp)
+		box(Vector3(x,3.45,0), Vector3(0.03,0.15,0.03), Color.BLACK, false)
 	light(Vector3(0,3,-6.5), Color("7fa8ff"), 1.5, 6)
 	guest = Node3D.new()
 	guest.position = Vector3(0,0,-5.8)
 	add_child(guest)
 	figure(guest, Color("46566b"))
+	for i in 9: # تیرهای سقف
+		box(Vector3(i*2-8,3.42,0), Vector3(0.18,0.2,10), Color("3a2a1c"), false)
+	for z in [-4.82,4.82]: # ازاره‌ی چوبی
+		for x in [-4.6,4.6]: box(Vector3(x,0.45,z), Vector3(6.7,0.9,0.05), Color("4a3322"), false)
+	for i in 14: # تپه‌ی برف و تیر چراغ
+		ball(Vector3(randf_range(-10,10),-0.3,randf_range(-13,-7.5)), randf_range(0.4,1.1), Color("dbe6f2"), self, 0.45)
+	box(Vector3(3,1.5,-9), Vector3(0.12,3,0.12), Color("222831"), false)
+	light(Vector3(3,3,-9), Color("ffc46b"), 2.0, 6)
 	# کولاک بیرون
 	var snow := CPUParticles3D.new()
 	var flake := QuadMesh.new()
@@ -173,13 +205,40 @@ func shop() -> void:
 		box(Vector3(x,1.13,-4.77), Vector3(2.7,0.1,0.14), Color("e8eef5"), false)
 	text("چای        ۱۰\nنیمرو     ۴۰\nآش داغ   ۵۰", Vector3(-7.83,2.1,-3.2), 48, Color("f3e9c6"), PI/2)
 
+func ball(p: Vector3, r: float, c: Color, parent: Node3D, squash := 1.0) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r*2
+	mi.mesh = sm
+	mi.material_override = mat(c)
+	mi.position = p
+	mi.scale.y = squash
+	parent.add_child(mi)
+
+func limb(p: Vector3, r: float, h: float, c: Color, root: Node3D, tilt := 0.0) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = r
+	cm.height = h
+	mi.mesh = cm
+	mi.material_override = mat(c)
+	mi.position = p
+	mi.rotation.z = tilt
+	root.add_child(mi)
+
 func figure(root: Node3D, coat: Color) -> void:
-	box(Vector3(0,0.4,0), Vector3(0.45,0.8,0.3), Color("23262d"), false, root)
-	box(Vector3(0,1.15,0), Vector3(0.65,0.75,0.4), coat, false, root)
-	box(Vector3(0,1.7,0), Vector3(0.36,0.36,0.34), Color("d2a98a"), false, root)
-	box(Vector3(0,1.92,0), Vector3(0.44,0.16,0.42), Color("7a2e2e"), false, root)
-	for x in [-0.08,0.08]:
-		box(Vector3(x,1.73,0.18), Vector3(0.05,0.04,0.02), Color("101010"), false, root)
+	var skin := Color("c99b7d")
+	for x in [-1.0,1.0]:
+		limb(Vector3(x*0.13,0.45,0), 0.11, 0.9, Color("23262d"), root)
+		limb(Vector3(x*0.37,1.12,0), 0.085, 0.75, coat, root, x*0.14)
+		ball(Vector3(x*0.43,0.76,0), 0.065, Color("3b2a22"), root)
+		ball(Vector3(x*0.065,1.72,0.15), 0.022, Color("141414"), root)
+	limb(Vector3(0,1.17,0), 0.27, 0.85, coat, root)
+	ball(Vector3(0,1.68,0), 0.175, skin, root, 1.15)
+	ball(Vector3(0,1.67,0.175), 0.035, skin.darkened(0.1), root)
+	ball(Vector3(0,1.83,-0.02), 0.19, Color("5e2b2b"), root, 0.65)
+	limb(Vector3(0,1.5,0), 0.09, 0.42, Color("8a7a55"), root, PI/2)
 
 func _process(_d: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
