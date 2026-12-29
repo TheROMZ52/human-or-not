@@ -2,6 +2,7 @@ config_version=5
 [application]
 config/name="Human or Not?"
 run/main_scene="res://main.tscn"
+config/icon="res://icon.png"
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
