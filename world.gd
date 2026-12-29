@@ -131,9 +131,8 @@ func _ready() -> void:
 	box(Vector3(6.8,0.45,-3.5), Vector3(1.4,0.9,1), Color("b58a1f"))
 	box(Vector3(6.3,0.98,-3.5), Vector3(0.2,0.16,0.2), metal, false)
 	text("ژنراتور", Vector3(6.8,1.5,-3.5), 48)
-	box(Vector3(-6.7,0.3,2.8), Vector3(1.6,0.6,2.4), wood)
-	box(Vector3(-6.7,0.66,2.6), Vector3(1.5,0.14,1.9), Color("35586e"), false)
-	box(Vector3(-6.7,0.72,3.75), Vector3(1.1,0.18,0.4), Color("ddd6c8"), false)
+	model("bed_single_A", Vector3(-6.8,0,3.1), 2.4, PI, true)
+	solid(Vector3(-6.8,0.35,3.1), Vector3(1.5,0.7,2.4))
 	shop()
 	text("قانون دکه:\nاول امتحان، بعد در", Vector3(-7.83,2.1,-1), 56, Color.WHITE, PI/2)
 	for x in [-4.0, 3.0]:
@@ -175,6 +174,32 @@ func _ready() -> void:
 	snow.initial_velocity_max = 5
 	add_child(snow)
 
+# مدل را به اندازه‌ی خواسته می‌رساند و کفش را دقیقاً روی نقطه می‌گذارد
+func model(n: String, p: Vector3, size: float, yaw := 0.0, by_width := false) -> void:
+	var m: Node3D = load("res://models/%s.gltf" % n).instantiate()
+	var bb := AABB()
+	var first := true
+	for c in m.find_children("*", "MeshInstance3D", true, false):
+		var t: Transform3D = c.transform
+		var up: Node = c.get_parent()
+		while up != m:
+			t = up.transform * t
+			up = up.get_parent()
+		var a: AABB = t * c.get_aabb()
+		bb = a if first else bb.merge(a)
+		first = false
+	var k := size / (maxf(bb.size.x, bb.size.z) if by_width else bb.size.y)
+	var holder := Node3D.new()
+	holder.position = p
+	holder.rotation.y = yaw
+	m.scale = Vector3.ONE*k
+	m.position = -Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)*k
+	holder.add_child(m)
+	add_child(holder)
+
+func solid(p: Vector3, s: Vector3) -> void:
+	box(p, s, Color.BLACK).visible = false
+
 func shop() -> void:
 	var wood := Color("6b4a2f")
 	for x in 16: # کف شطرنجی
@@ -185,13 +210,21 @@ func shop() -> void:
 		for y in [0.5,1.2,1.9]:
 			for i in 6:
 				if randi()%4 > 0: box(Vector3(x-0.9+i*0.36,y+0.19,4.4), Vector3(0.24,0.2+randf()*0.14,0.2), goods[randi()%5], false)
-	for t in [Vector3(2.8,0,-2.6), Vector3(5.4,0,-1.2)]: # میز و صندلی
-		box(t+Vector3(0,0.75,0), Vector3(1,0.06,1), Color("9c3b30"))
-		box(t+Vector3(0,0.37,0), Vector3(0.1,0.74,0.1), Color("333333"), false)
-		box(t+Vector3(0.15,0.83,0.1), Vector3(0.08,0.1,0.08), Color("cfe8ef"), false)
-		for dx in [-0.75,0.75]:
-			box(t+Vector3(dx,0.45,0), Vector3(0.42,0.06,0.42), wood)
-			box(t+Vector3(dx*1.25,0.75,0), Vector3(0.06,0.55,0.42), wood, false)
+	for t in [Vector3(2.8,0,-2.6), Vector3(5.2,0,-0.9)]:
+		model("table_medium", t, 0.78)
+		solid(t+Vector3(0,0.4,0), Vector3(1.1,0.8,1.1))
+		model("plate_dirty", t+Vector3(0.2,0.78,0.1), 0.3, 0.0, true)
+		for dx in [-0.85,0.85]:
+			model("chair_A_wood", t+Vector3(dx,0,0), 0.95, -signf(dx)*PI/2)
+	model("rug_rectangle_stripes_A", Vector3(0,0.012,-3), 2.2, 0.0, true)
+	for c in [["crate_potatoes",Vector3(7.3,0,4.3)],["crate_onions",Vector3(6.5,0,4.45)]]:
+		model(c[0], c[1], 0.7, 0.0, true)
+		solid(c[1]+Vector3(0,0.3,0), Vector3(0.7,0.6,0.6))
+	model("oven", Vector3(-7.3,0,-3.8), 1.1, PI/2)
+	solid(Vector3(-7.3,0.55,-3.8), Vector3(0.9,1.1,1.0))
+	model("stew_pot", Vector3(-7.3,1.1,-3.8), 0.3)
+	model("pictureframe_large_A", Vector3(-7.8,1.6,1), 0.7, PI/2)
+	for x in [-2.2,-0.8,2.4,3.8]: model("jar_A_large" if x < 0 else "jar_B_medium", Vector3(x,2.14,4.45), 0.3)
 	box(Vector3(7.5,1.1,2), Vector3(0.6,2.2,2), Color("b9c4cc")) # یخچال نوشابه
 	box(Vector3(7.18,1.15,2), Vector3(0.02,1.8,1.7), Color("1c3a4a"), false, self, 0.6)
 	for y in [0.55,1.05,1.55]:
