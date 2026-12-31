@@ -37,6 +37,8 @@ var was_open := false
 var walked := 0.0
 var trauma := 0.0
 var shake_on := true
+var view: Control
+var dot: Label
 
 func _ready() -> void:
 	world = preload("res://world.gd").new()
@@ -111,6 +113,16 @@ func place(c: Control, preset: int, rect: Rect2) -> void:
 	c.offset_bottom = rect.end.y
 
 func build_ui() -> void:
+	var fx := CanvasLayer.new()
+	fx.layer = 0
+	add_child(fx)
+	var rect := ColorRect.new()
+	fx.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://retro.gdshader")
+	rect.material = sm
 	ui = CanvasLayer.new()
 	add_child(ui)
 	var dim := ColorRect.new()
@@ -148,24 +160,32 @@ func build_ui() -> void:
 	hud.visible = false
 	stats = label("", 24, hud)
 	place(stats, Control.PRESET_TOP_WIDE, Rect2(20,14,-40,70))
-	var dot := label("•", 30, hud)
+	dot = label("•", 30, hud)
 	place(dot, Control.PRESET_CENTER, Rect2(-10,-22,20,44))
 	sub = label("", 26, hud)
 	place(sub, Control.PRESET_BOTTOM_WIDE, Rect2(330,-150,-660,130))
 	prompt = button("", interact, hud)
 	place(prompt, Control.PRESET_BOTTOM_RIGHT, Rect2(-310,-240,280,80))
+	view = preload("res://face.gd").new()
+	var back := CanvasLayer.new()
+	back.layer = -1
+	add_child(back)
+	back.add_child(view)
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	gauge = preload("res://gauge.gd").new()
 	hud.add_child(gauge)
 	place(gauge, Control.PRESET_CENTER_LEFT, Rect2(30,-180,260,330))
 	panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", style(Color(0.05,0.06,0.09,0.94)))
 	hud.add_child(panel)
-	place(panel, Control.PRESET_CENTER, Rect2(-220,-200,440,400))
+	place(panel, Control.PRESET_CENTER_RIGHT, Rect2(-330,-290,310,580))
 	var v := VBoxContainer.new()
 	panel.add_child(v)
 	label("پشت در کسی ایستاده…", 28, v)
 	button("دماسنج (برق ۸)", func(): act("thermo"), v)
 	button("شیشه‌ی سرد (برق ۵)", func(): act("breath"), v)
+	button("دست‌هایت را ببینم", func(): act("hands"), v)
+	button("از کجا آمدی؟", func(): act("ask"), v)
 	button("بیا تو", func(): act("admit"); close_panel(), v)
 	button("برو!", func(): act("reject"); close_panel(), v)
 	button("بستن", close_panel, v)
@@ -255,6 +275,16 @@ func request(a: String) -> void:
 				else:
 					S.val = randf_range(0.0,0.3) if odd else randf_range(0.45,1.0)
 					msg = "شیشه را جلوی دهانش گرفتی…"
+		"hands":
+			if S.guest and S.open:
+				S.hands = true
+				msg = "دست‌هایش را جلوی دریچه می‌گیرد."
+		"ask":
+			if S.guest and S.open:
+				var human := ["«ماشینم تو پیچِ دوم گیر کرد.»","«از روستای پایین. بچه‌م منتظره.»","«اتوبوس خراب شد، پیاده اومدم.»"]
+				var cold := ["«اتوبوس… هنوز منتظریم.»","«سی‌امِ دی راه افتادم… امروز چندمه؟»","«دفعه‌ی قبل هم همین‌جا در زدم.»"]
+				var odd := fake and randf() < 0.7
+				msg = NAMES[S.code] + ": " + (cold if odd else human)[randi()%3]
 		"admit","reject":
 			if S.guest and S.open:
 				S.guest = false
@@ -266,7 +296,7 @@ func request(a: String) -> void:
 				else: msg = "در را به رویش بستید."
 				if S.fakes >= 2:
 					S.over = true
-					msg = "دو همزاد داخل دکه بودند… کسی صبح را ندید."
+					msg = "دو رایم‌وَنت داخل دکه بودند… کسی صبح را ندید."
 				elif S.left > 0:
 					schedule(randf_range(30,55))
 				else: msg += " امروز کسی نمانده؛ بخوابید."
@@ -280,7 +310,7 @@ func request(a: String) -> void:
 				S.power = min(100, S.power+30)
 				msg = "ژنراتور دوباره غرید."
 		"radio":
-			msg = "…خِش‌خِش… «همزادها سردند. به نفسشان نگاه کنید.»"
+			msg = "…خِش‌خِش… «رایم‌وَنت‌ها سردند. به نفسشان نگاه کنید.»"
 		"bed":
 			if S.left > 0: msg = "هنوز مهمان در راه است."
 			else:
@@ -316,6 +346,10 @@ func new_guest() -> void:
 	S.guest = true
 	fake = randf() < 0.35
 	S.code = randi() % NAMES.size()
+	S.seed = randi()
+	S.hands = false
+	for sign in ["red","teeth","frost","nails"]:
+		S[sign] = randf() < (0.55 if fake else 0.08)
 	sync.rpc(S, "تق… تق… تق! کسی پشت کرکره است.")
 
 @rpc("authority","call_local","reliable")
@@ -353,6 +387,9 @@ func scare() -> void:
 
 func _process(d: float) -> void:
 	trauma = maxf(0.0, trauma-d*1.2)
+	view.visible = panel.visible and S.guest
+	view.S = S
+	if dot: dot.visible = not view.visible
 	var k := trauma*trauma*0.05 if shake_on else 0.0
 	cam.h_offset = randf_range(-k,k)
 	cam.v_offset = randf_range(-k,k)
